@@ -11,6 +11,8 @@ pipeline {
     environment {
         DOCKER_IMAGE = 'mahaboobabdulla/wonderlust'
         IMAGE_TAG = "build-${BUILD_NUMBER}"
+        ANSIBLE_DIR = '/opt/wanderlust-ansible'
+        ANSIBLE_HOST_KEY_CHECKING = 'True'
     }
 
     stages {
@@ -94,16 +96,83 @@ pipeline {
                 }
             }
         }
+
+        stage('Ansible Pre-Deployment Check') {
+            steps {
+                sshagent(credentials: ['wanderlust-ssh']) {
+                    sh '''
+                        ansible application \
+                        -i "$ANSIBLE_DIR/inventory-jenkins.ini" \
+                        -m ping
+
+                        ansible-playbook \
+                        -i "$ANSIBLE_DIR/inventory-jenkins.ini" \
+                        "$ANSIBLE_DIR/health-check.yml"
+
+                        ansible-playbook \
+                        -i "$ANSIBLE_DIR/inventory-jenkins.ini" \
+                        "$ANSIBLE_DIR/deploy-cd.yml" \
+                        --syntax-check
+                    '''
+                }
+            }
+        }
+
+        stage('Deployment Approval') {
+            steps {
+                timeout(time: 30, unit: 'MINUTES') {
+                    input message: """
+                    Review the Trivy report and application tests.
+
+                    Deploy ${DOCKER_IMAGE}:${IMAGE_TAG}
+                    to the application server 10.0.0.137?
+
+                    Remaining unfixed vulnerabilities
+                    must be reviewed before approval.
+                    """, ok: 'Approve Deployment'
+                }
+            }
+        }
+
+        stage('Ansible Deployment') {
+            steps {
+                sshagent(credentials: ['wanderlust-ssh']) {
+                    sh '''
+                        ansible-playbook \
+                        -i "$ANSIBLE_DIR/inventory-jenkins.ini" \
+                        "$ANSIBLE_DIR/deploy-cd.yml" \
+                        -e "docker_image=$DOCKER_IMAGE:$IMAGE_TAG"
+                    '''
+                }
+            }
+        }
+
+        stage('Application Health Check') {
+            steps {
+                sshagent(credentials: ['wanderlust-ssh']) {
+                    sh '''
+                        ansible-playbook \
+                        -i "$ANSIBLE_DIR/inventory-jenkins.ini" \
+                        "$ANSIBLE_DIR/health-check.yml"
+                    '''
+                }
+            }
+        }
     }
 
     post {
         success {
-            echo 'Wanderlust CI pipeline completed successfully!'
-            echo "Published image: ${DOCKER_IMAGE}:${IMAGE_TAG}"
+            echo 'Wanderlust CI/CD pipeline completed successfully!'
+            echo "Deployed image: ${DOCKER_IMAGE}:${IMAGE_TAG}"
         }
 
         failure {
-            echo 'Pipeline failed. Check Jenkins console output.'
+            echo 'Pipeline failed. Check console output.'
+            echo 'Check Ansible output for rollback status.'
+        }
+
+        aborted {
+            echo 'Pipeline aborted or deployment approval expired.'
         }
 
         always {
