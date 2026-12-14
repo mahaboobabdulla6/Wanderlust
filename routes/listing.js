@@ -1,16 +1,41 @@
 const express = require("express");
 const router = express.Router();
+
 const wrapAsync = require("../utils/wrapAsync");
-const Listing = require("../models/listing.js");
-const { isLoggedIn, isOwner, validateListing } = require("../middleware.js");
+
+const {
+  isLoggedIn,
+  isOwner,
+  validateListing,
+} = require("../middleware.js");
 
 const listingController = require("../controllers/listings.js");
 
 const multer = require("multer");
 const { storage } = require("../cloudConfig.js");
-const upload = multer({ storage });
 
-// Index Route and create route
+const upload = multer({
+  storage,
+
+  limits: {
+    fileSize: 5 * 1024 * 1024,
+    files: 1,
+  },
+
+  fileFilter(req, file, cb) {
+    const allowedTypes = [
+      "image/jpeg",
+      "image/png",
+    ];
+
+    if (allowedTypes.includes(file.mimetype)) {
+      return cb(null, true);
+    }
+
+    cb(new Error("Only JPG, JPEG and PNG images are allowed"));
+  },
+});
+
 router
   .route("/")
   .get(wrapAsync(listingController.index))
@@ -21,10 +46,12 @@ router
     wrapAsync(listingController.createListing)
   );
 
-// new route
-router.get("/new", isLoggedIn, listingController.renderNewForm);
+router.get(
+  "/new",
+  isLoggedIn,
+  listingController.renderNewForm
+);
 
-// show route, Update route and delete route
 router
   .route("/:id")
   .get(wrapAsync(listingController.showListing))
@@ -35,9 +62,12 @@ router
     validateListing,
     wrapAsync(listingController.updateListing)
   )
-  .delete(isLoggedIn, isOwner, wrapAsync(listingController.destroyListing));
+  .delete(
+    isLoggedIn,
+    isOwner,
+    wrapAsync(listingController.destroyListing)
+  );
 
-// edit route
 router.get(
   "/:id/edit",
   isLoggedIn,
