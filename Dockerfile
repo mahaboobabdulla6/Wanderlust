@@ -6,19 +6,22 @@ COPY package*.json ./
 
 RUN npm ci --omit=dev
 
+
 FROM node:24-trixie-slim AS runtime
 
 WORKDIR /app
 
 ENV NODE_ENV=production
 
-# Upgrade vulnerable operating system packages
 RUN apt-get update && \
     apt-get install -y --no-install-recommends --only-upgrade \
-    libc-bin libc6 libzstd1 && \
+    libc-bin \
+    libc6 \
+    libzstd1 \
+    login.defs \
+    passwd && \
     rm -rf /var/lib/apt/lists/*
 
-# Remove unnecessary npm packages
 RUN rm -rf /usr/local/lib/node_modules/npm \
     /usr/local/bin/npm \
     /usr/local/bin/npx
