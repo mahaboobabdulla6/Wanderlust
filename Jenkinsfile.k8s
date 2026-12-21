@@ -1,0 +1,241 @@
+
+pipeline {
+    agent any
+
+    options {
+        disableConcurrentBuilds()
+        skipDefaultCheckout(true)
+        timestamps()
+        buildDiscarder(logRotator(numToKeepStr: '10'))
+    }
+
+    environment {
+        DOCKER_IMAGE = 'mahaboobabdulla/wonderlust'
+        IMAGE_TAG = "k8s-build-${BUILD_NUMBER}"
+        KUBECONFIG = '/var/lib/jenkins/.kube/wanderlust-config'
+        NAMESPACE = 'wanderlust'
+        DEPLOYMENT = 'wanderlust-app'
+        CONTAINER = 'wanderlust'
+    }
+
+    stages {
+
+        stage('GitHub Checkout') {
+            steps {
+                checkout scm
+            }
+        }
+
+        stage('npm Security Audit') {
+            steps {
+                sh '''
+                    docker run --rm \
+                    -v "$WORKSPACE:/app" \
+                    -w /app \
+                    node:24-trixie-slim \
+                    npm audit --omit=dev
+                '''
+            }
+        }
+
+        stage('Docker Build') {
+            steps {
+                sh '''
+                    docker build --pull \
+                    -t "$DOCKER_IMAGE:$IMAGE_TAG" .
+                '''
+            }
+        }
+
+        stage('Trivy Security Scan') {
+            steps {
+                sh '''
+                    trivy image --download-db-only
+
+                    trivy image \
+                    --scanners vuln \
+                    --severity HIGH,CRITICAL \
+                    --format table \
+                    --output trivy-report.txt \
+                    "$DOCKER_IMAGE:$IMAGE_TAG"
+                '''
+
+                archiveArtifacts artifacts: 'trivy-report.txt'
+
+                sh '''
+                    trivy image \
+                    --scanners vuln \
+                    --severity HIGH,CRITICAL \
+                    --ignore-unfixed \
+                    --exit-code 1 \
+                    "$DOCKER_IMAGE:$IMAGE_TAG"
+                '''
+            }
+        }
+
+        stage('Docker Hub Push') {
+            steps {
+                withCredentials([
+                    usernamePassword(
+                        credentialsId: 'dockerhub-credentials',
+                        usernameVariable: 'DOCKER_USER',
+                        passwordVariable: 'DOCKER_TOKEN'
+                    )
+                ]) {
+                    sh '''
+                        set +x
+
+                        export DOCKER_CONFIG="$(mktemp -d)"
+                        trap 'rm -rf "$DOCKER_CONFIG"' EXIT
+
+                        printf '%s' "$DOCKER_TOKEN" | \
+                        docker login \
+                        -u "$DOCKER_USER" \
+                        --password-stdin
+
+                        docker push "$DOCKER_IMAGE:$IMAGE_TAG"
+
+                        docker image inspect \
+                        "$DOCKER_IMAGE:$IMAGE_TAG" \
+                        --format '{{range .RepoDigests}}{{println .}}{{end}}' \
+                        | grep "^${DOCKER_IMAGE}@sha256:" \
+                        | head -1 > image-digest.txt
+
+                        test -s image-digest.txt
+
+                        docker logout
+                    '''
+                }
+
+                archiveArtifacts artifacts: 'image-digest.txt'
+            }
+        }
+
+        stage('Kubernetes Pre-Deployment Check') {
+            steps {
+                sh '''
+                    kubectl get deployment "$DEPLOYMENT" \
+                    -n "$NAMESPACE"
+
+                    kubectl get pods -n "$NAMESPACE"
+
+                    kubectl get hpa -n "$NAMESPACE"
+
+                    kubectl auth can-i patch \
+                    deployment/"$DEPLOYMENT" \
+                    -n "$NAMESPACE"
+
+                    kubectl rollout status \
+                    deployment/"$DEPLOYMENT" \
+                    -n "$NAMESPACE" --timeout=120s
+                '''
+            }
+        }
+
+        stage('Deployment Approval') {
+            steps {
+                timeout(time: 30, unit: 'MINUTES') {
+                    input message: """
+                    Review the Trivy security report.
+
+                    Deploy ${DOCKER_IMAGE}:${IMAGE_TAG}
+                    to Kubernetes namespace wanderlust?
+
+                    Review remaining unfixed vulnerabilities
+                    before approving deployment.
+                    """, ok: 'Approve Kubernetes Deployment'
+                }
+            }
+        }
+
+        stage('Kubernetes Rolling Deployment') {
+            steps {
+                sh '''
+                    set -eu
+
+                    NEW_IMAGE=$(cat image-digest.txt)
+
+                    PREVIOUS_IMAGE=$(kubectl get deployment \
+                    "$DEPLOYMENT" -n "$NAMESPACE" \
+                    -o jsonpath='{.spec.template.spec.containers[?(@.name=="wanderlust")].image}')
+
+                    test -n "$PREVIOUS_IMAGE"
+                    test -n "$NEW_IMAGE"
+
+                    echo "Previous image: $PREVIOUS_IMAGE"
+                    echo "New image: $NEW_IMAGE"
+
+                    printf '%s\\n' "$PREVIOUS_IMAGE" > previous-image.txt
+
+                    if kubectl set image \
+                        deployment/"$DEPLOYMENT" \
+                        "$CONTAINER=$NEW_IMAGE" \
+                        -n "$NAMESPACE" && \
+                        kubectl rollout status \
+                        deployment/"$DEPLOYMENT" \
+                        -n "$NAMESPACE" --timeout=300s
+                    then
+                        echo "Rolling deployment successful"
+                    else
+                        echo "Deployment failed. Starting rollback."
+
+                        kubectl set image \
+                        deployment/"$DEPLOYMENT" \
+                        "$CONTAINER=$PREVIOUS_IMAGE" \
+                        -n "$NAMESPACE"
+
+                        kubectl rollout status \
+                        deployment/"$DEPLOYMENT" \
+                        -n "$NAMESPACE" --timeout=300s
+
+                        echo "Previous image restored"
+                        exit 1
+                    fi
+                '''
+            }
+        }
+
+        stage('Application Health Check') {
+            steps {
+                sh '''
+                    set -eu
+
+                    kubectl rollout status \
+                    deployment/"$DEPLOYMENT" \
+                    -n "$NAMESPACE" --timeout=120s
+
+                    kubectl get deployment "$DEPLOYMENT" \
+                    -n "$NAMESPACE"
+
+                    kubectl get pods -n "$NAMESPACE" -o wide
+
+                    kubectl get svc -n "$NAMESPACE"
+
+                    kubectl get hpa -n "$NAMESPACE"
+
+                    echo "Application rollout verification completed"
+                '''
+            }
+        }
+    }
+
+    post {
+        success {
+            echo 'Kubernetes CI/CD pipeline completed successfully!'
+            echo "Published image: ${DOCKER_IMAGE}:${IMAGE_TAG}"
+        }
+
+        failure {
+            echo 'Kubernetes pipeline failed.'
+            echo 'Review deployment and rollback console output.'
+        }
+
+        aborted {
+            echo 'Pipeline aborted or approval expired.'
+        }
+
+        always {
+            echo 'Kubernetes pipeline execution completed.'
+        }
+    }
+}
