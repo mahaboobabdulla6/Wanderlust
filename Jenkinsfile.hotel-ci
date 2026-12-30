@@ -1,0 +1,101 @@
+pipeline {
+    agent any
+
+    options {
+        disableConcurrentBuilds()
+        skipDefaultCheckout(true)
+        timestamps()
+        buildDiscarder(logRotator(numToKeepStr: '5'))
+    }
+
+    environment {
+        IMAGE = "wanderlust:hotel-ci-${BUILD_NUMBER}"
+    }
+
+    stages {
+        stage('Checkout') {
+            steps {
+                checkout scm
+                sh 'git log -1 --oneline'
+            }
+        }
+
+        stage('NPM Security Audit') {
+            steps {
+                sh '''
+                    docker run --rm \
+                    -v "$WORKSPACE:/app:ro" \
+                    -w /app \
+                    node:24-trixie-slim \
+                    npm audit --omit=dev
+                '''
+            }
+        }
+
+        stage('Docker Build') {
+            steps {
+                sh '''
+                    docker build --pull \
+                    -t "$IMAGE" .
+                '''
+            }
+        }
+
+        stage('Trivy Report') {
+            steps {
+                sh '''
+                    trivy image \
+                    --scanners vuln \
+                    --severity HIGH,CRITICAL \
+                    --exit-code 0 \
+                    --output trivy-report.txt \
+                    "$IMAGE"
+                '''
+
+                archiveArtifacts artifacts: 'trivy-report.txt'
+            }
+        }
+
+        stage('Security Gate') {
+            steps {
+                sh '''
+                    trivy image \
+                    --scanners vuln \
+                    --severity HIGH,CRITICAL \
+                    --ignore-unfixed \
+                    --exit-code 1 \
+                    "$IMAGE"
+                '''
+            }
+        }
+
+        stage('Release Verification') {
+            steps {
+                sh '''
+                    docker run --rm \
+                    --network none \
+                    --entrypoint node \
+                    "$IMAGE" \
+                    -e 'console.log("Node:", process.version);
+                    console.log("Mongoose:", require("mongoose").version);
+                    console.log("UID:", process.getuid());
+                    if (process.getuid() === 0) process.exit(1);'
+                '''
+            }
+        }
+    }
+
+    post {
+        success {
+            echo 'Hotel application CI verification successful'
+        }
+
+        failure {
+            echo 'CI failed. Review console output.'
+        }
+
+        always {
+            echo 'No production deployment performed.'
+        }
+    }
+}
