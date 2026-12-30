@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Wanderlust Stays</title>
+    <link rel="stylesheet" href="/css/hotel/style.css">
+    <script src="/js/stays-search.js" defer></script>
+</head>
+<body>
+
+<header class="navbar">
+    <a class="brand" href="/stays">Wanderlust <span>Stays</span></a>
+
+    <nav>
+        <a href="/stays">Home</a>
+        <a href="#hotels">Explore Stays</a>
+
+        <% if (typeof currUser !== "undefined" && currUser) { %>
+            <% if (currUser.role === "customer") { %>
+            <a href="/stays/my-bookings">My Bookings</a>
+        <% } %>
+        <a href="/logout">Logout</a>
+        <% } else { %>
+            <a href="/login">Login</a>
+            <a href="/signup" class="button">Register</a>
+        <% } %>
+    </nav>
+</header>
+
+<main class="container">
+
+    <section class="hero">
+
+        <% const hero = listings.find(l =>
+            l.image && /^https:\/\//i.test(l.image.url || "")
+        ); %>
+
+        <% if (hero) { %>
+            <img class="hero-image"
+                 src="<%= hero.image.url %>"
+                 alt="">
+        <% } %>
+
+        <div class="hero-content">
+            <p>YOUR NEXT JOURNEY STARTS HERE</p>
+            <h1>Good stays.<br>Great journeys.</h1>
+            <p>Discover comfortable stays and unforgettable destinations.</p>
+        </div>
+
+    </section>
+
+    <section class="search-box">
+
+        <label>
+            Destination
+            <input id="destination"
+                   placeholder="City, hotel or location">
+        </label>
+
+        <label>
+            Maximum price per night
+            <input id="max-price"
+                   type="number"
+                   min="0"
+                   placeholder="Any price">
+        </label>
+
+        <label>
+            Sort by
+            <select id="sort">
+                <option value="default">Recommended</option>
+                <option value="low">Price: Low to high</option>
+                <option value="high">Price: High to low</option>
+            </select>
+        </label>
+
+        <button id="search-button" class="button">Search Stays</button>
+
+    </section>
+
+    <section id="hotels" class="section">
+
+        <h2>Discover Our Stays</h2>
+        <p id="result-count"><%= listings.length %> properties</p>
+
+        <div class="hotel-grid" id="hotel-grid">
+
+            <% for (let listing of listings) { %>
+
+                <article class="hotel-card"
+                         data-name="<%= listing.title %>"
+                         data-location="<%= listing.location %> <%= listing.country %>"
+                         data-price="<%= listing.price %>">
+
+                    <% if (listing.image && /^https?:\/\//i.test(listing.image.url || "")) { %>
+                        <img src="<%= listing.image.url %>"
+                             alt="<%= listing.title %>"
+                             loading="lazy">
+                    <% } else { %>
+                        <div class="image-placeholder">Wanderlust Stays</div>
+                    <% } %>
+
+                    <div class="hotel-details">
+
+                        <h3><%= listing.title %></h3>
+
+                        <p class="muted">
+                            <%= listing.location %>,
+                            <%= listing.country %>
+                        </p>
+
+                        <p><%= String(listing.description || "").slice(0, 110) %></p>
+
+                        <div class="hotel-bottom">
+
+                            <div>
+                                <strong>
+                                    ₹<%= Number(listing.price || 0).toLocaleString("en-IN") %>
+                                </strong>
+                                <small> / night</small>
+                            </div>
+
+                            <a class="button"
+                               href="/stays/rooms/<%= listing._id %>">
+                                View Stay
+                            </a>
+
+                        </div>
+                    </div>
+
+                </article>
+
+            <% } %>
+
+        </div>
+
+        <p id="empty-results" hidden>No matching stays found.</p>
+
+    </section>
+
+</main>
+
+<footer>
+    Wanderlust Stays — Explore your next destination.
+</footer>
+
+</body>
+</html>

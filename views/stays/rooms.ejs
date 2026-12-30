@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title><%= listing.title %> | Wanderlust Stays</title>
+    <link rel="stylesheet" href="/css/hotel/style.css">
+</head>
+
+<body>
+
+<header class="navbar">
+    <a class="brand" href="/stays">
+        Wanderlust <span>Stays</span>
+    </a>
+
+    <nav>
+        <a href="/stays">Explore Hotels</a>
+
+        <% if (currUser && currUser.role === "customer") { %>
+            <a href="/stays/my-bookings">My Bookings</a>
+            <a href="/logout">Logout</a>
+        <% } else if (!currUser) { %>
+            <a href="/login">Login</a>
+        <% } %>
+    </nav>
+</header>
+
+<main class="container section">
+
+    <h1><%= listing.title %></h1>
+
+    <p class="muted">
+        <%= listing.location %>, <%= listing.country %>
+    </p>
+
+    <% if (listing.image &&
+           /^https?:\/\//i.test(listing.image.url || "")) { %>
+
+        <img class="room-cover"
+             src="<%= listing.image.url %>"
+             alt="<%= listing.title %>">
+
+    <% } %>
+
+    <p><%= listing.description %></p>
+
+    <section class="section">
+
+        <h2>Choose Your Room</h2>
+
+        <% if (!rooms.length) { %>
+            <p>There are no active rooms listed for this hotel.</p>
+        <% } %>
+
+        <div class="hotel-grid">
+
+            <% for (const room of rooms) { %>
+
+                <article class="hotel-card">
+
+                    <div class="hotel-details">
+
+                        <h3><%= room.roomType %> Room</h3>
+
+                        <p>Maximum <%= room.capacity %> guests</p>
+
+                        <h2>
+                            ₹<%= room.pricePerNight.toLocaleString("en-IN") %>
+                            <small> / night</small>
+                        </h2>
+
+                        <% if (currUser &&
+                               currUser.role === "customer") { %>
+
+                            <form class="booking-form"
+                                  method="POST"
+                                  action="/stays/rooms/<%= room._id %>/reserve">
+
+                                <input type="hidden"
+                                       name="csrfToken"
+                                       value="<%= csrfToken %>">
+
+                                <label>
+                                    Check-in
+                                    <input type="date"
+                                           name="checkIn"
+                                           min="<%= new Date().toISOString().slice(0, 10) %>"
+                                           required>
+                                </label>
+
+                                <label>
+                                    Check-out
+                                    <input type="date"
+                                           name="checkOut"
+                                           min="<%= new Date().toISOString().slice(0, 10) %>"
+                                           required>
+                                </label>
+
+                                <label>
+                                    Number of Guests
+                                    <input type="number"
+                                           name="guests"
+                                           min="1"
+                                           max="<%= room.capacity %>"
+                                           value="1"
+                                           required>
+                                </label>
+
+                                <button class="button" type="submit">
+                                    Book Room
+                                </button>
+
+                                <small>
+                                    Availability and final price are
+                                    checked when you submit.
+                                </small>
+
+                            </form>
+
+                        <% } else if (!currUser) { %>
+
+                            <a href="/login" class="button">
+                                Login to Book
+                            </a>
+
+                        <% } else { %>
+
+                            <p>Booking is available to customer accounts.</p>
+
+                        <% } %>
+
+                    </div>
+
+                </article>
+
+            <% } %>
+
+        </div>
+
+    </section>
+
+</main>
+
+<footer>Wanderlust Stays</footer>
+
+</body>
+</html>

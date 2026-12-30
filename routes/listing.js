@@ -4,8 +4,10 @@ const router = express.Router();
 const wrapAsync = require("../utils/wrapAsync");
 
 const {
-  isLoggedIn,
-  isOwner,
+  isAdmin,
+  issueListingCsrf,
+  requireSameOriginListing,
+  verifyListingCsrf,
   validateListing,
 } = require("../middleware.js");
 
@@ -40,15 +42,18 @@ router
   .route("/")
   .get(wrapAsync(listingController.index))
   .post(
-    isLoggedIn,
+    isAdmin,
+    requireSameOriginListing,
     upload.single("listing[image]"),
+    verifyListingCsrf,
     validateListing,
     wrapAsync(listingController.createListing)
   );
 
 router.get(
   "/new",
-  isLoggedIn,
+  isAdmin,
+  issueListingCsrf,
   listingController.renderNewForm
 );
 
@@ -56,22 +61,26 @@ router
   .route("/:id")
   .get(wrapAsync(listingController.showListing))
   .put(
-    isLoggedIn,
-    isOwner,
+    isAdmin,
+    requireSameOriginListing,
     upload.single("listing[image]"),
+    verifyListingCsrf,
     validateListing,
     wrapAsync(listingController.updateListing)
   )
   .delete(
-    isLoggedIn,
-    isOwner,
-    wrapAsync(listingController.destroyListing)
+    isAdmin,
+    (req, res) => {
+      res.status(409).send(
+        "Hotel deletion is disabled until safe archival is implemented"
+      );
+    }
   );
 
 router.get(
   "/:id/edit",
-  isLoggedIn,
-  isOwner,
+  isAdmin,
+  issueListingCsrf,
   wrapAsync(listingController.renderEditForm)
 );
 

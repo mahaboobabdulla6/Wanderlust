@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Room Management | Wanderlust</title>
+    <link rel="stylesheet" href="/css/hotel/style.css">
+</head>
+
+<body>
+
+<header class="navbar">
+    <a href="/admin" class="brand">
+        Wanderlust <span>Admin</span>
+    </a>
+
+    <nav>
+        <a href="/admin">Dashboard</a>
+        <a href="/admin/reservations">Reservations</a>
+        <a href="/stays">Customer Website</a>
+    </nav>
+</header>
+
+<main class="container section">
+
+    <h1>Manage Rooms</h1>
+    <p><%= listing.title %> — <%= listing.location %></p>
+
+    <% if (typeof success !== "undefined") { %>
+        <% for (const message of success) { %>
+            <p class="success-message"><%= message %></p>
+        <% } %>
+    <% } %>
+
+    <section class="stat-card">
+
+        <h2>Add New Room</h2>
+
+        <form class="booking-form"
+              action="/admin/rooms/<%= listing._id %>"
+              method="POST">
+
+            <input type="hidden"
+                   name="csrfToken"
+                   value="<%= csrfToken %>">
+
+            <label>
+                Room Number
+                <input type="text"
+                       name="roomNumber"
+                       maxlength="40"
+                       required>
+            </label>
+
+            <label>
+                Room Type
+                <select name="roomType" required>
+                    <option>Standard</option>
+                    <option>Deluxe</option>
+                    <option>Suite</option>
+                    <option>Family</option>
+                </select>
+            </label>
+
+            <label>
+                Price per night (₹)
+                <input type="number"
+                       name="pricePerNight"
+                       min="1"
+                       max="1000000"
+                       required>
+            </label>
+
+            <label>
+                Maximum Guests
+                <input type="number"
+                       name="capacity"
+                       min="1"
+                       max="12"
+                       required>
+            </label>
+
+            <button class="button">Add Room</button>
+
+        </form>
+
+    </section>
+
+    <section class="section">
+
+        <h2>Existing Rooms</h2>
+
+        <div class="hotel-grid">
+
+            <% for (const room of rooms) { %>
+
+                <article class="hotel-card">
+
+                    <div class="hotel-details">
+
+                        <span class="booking-status <%= room.active ? 'confirmed' : 'cancelled' %>">
+                            <%= room.active ? "ACTIVE" : "INACTIVE" %>
+                        </span>
+
+                        <h3>
+                            Room <%= room.roomNumber %>
+                        </h3>
+
+                        <p><%= room.roomType %></p>
+                        <p>Capacity: <%= room.capacity %></p>
+
+                        <form class="booking-form"
+                              method="POST"
+                              action="/admin/rooms/<%= room._id %>/price">
+
+                            <input type="hidden"
+                                   name="csrfToken"
+                                   value="<%= csrfToken %>">
+
+                            <label>
+                                Price per night
+                                <input type="number"
+                                       name="pricePerNight"
+                                       value="<%= room.pricePerNight %>"
+                                       min="1"
+                                       max="1000000"
+                                       required>
+                            </label>
+
+                            <button class="button">
+                                Update Price
+                            </button>
+
+                        </form>
+
+                        <br>
+
+                        <form method="POST"
+                              action="/admin/rooms/<%= room._id %>/status">
+
+                            <input type="hidden"
+                                   name="csrfToken"
+                                   value="<%= csrfToken %>">
+
+                            <input type="hidden"
+                                   name="active"
+                                   value="<%= !room.active %>">
+
+                            <button class="button">
+                                <%= room.active
+                                    ? "Deactivate Room"
+                                    : "Activate Room" %>
+                            </button>
+
+                        </form>
+
+                    </div>
+
+                </article>
+
+            <% } %>
+
+        </div>
+
+    </section>
+
+</main>
+
+</body>
+</html>

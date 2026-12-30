@@ -62,3 +62,60 @@ module.exports.isReviewAuthor = async (req, res, next) => {
   }
   next();
 };
+module.exports.isAdmin = (req, res, next) => {
+  if (!req.isAuthenticated()) {
+    return res.redirect("/login");
+  }
+
+  if (req.user.role !== "admin") {
+    return res.status(403).send("Access denied: Admin only");
+  }
+
+  next();
+};
+
+module.exports.isCustomer = (req, res, next) => {
+  if (!req.isAuthenticated()) {
+    return res.redirect("/login");
+  }
+
+  if (req.user.role !== "customer") {
+    return res.status(403).send("Access denied: Customer only");
+  }
+
+  next();
+};
+module.exports.issueListingCsrf = (req, res, next) => {
+
+  if (!req.session.listingCsrf) {
+    req.session.listingCsrf =
+      require("crypto").randomBytes(32).toString("hex");
+  }
+
+  res.locals.listingCsrfToken = req.session.listingCsrf;
+
+  next();
+};
+
+module.exports.requireSameOriginListing = (req, res, next) => {
+
+  if (req.get("Sec-Fetch-Site") !== "same-origin") {
+    return res.status(403).send("Cross-origin upload blocked");
+  }
+
+  next();
+};
+
+module.exports.verifyListingCsrf = (req, res, next) => {
+
+  if (
+    !req.session.listingCsrf ||
+    req.body?.listingCsrfToken !== req.session.listingCsrf
+  ) {
+    return res.status(403).send("Invalid property request");
+  }
+
+  delete req.body.listingCsrfToken;
+
+  next();
+};

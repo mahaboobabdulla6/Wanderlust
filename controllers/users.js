@@ -6,11 +6,13 @@ module.exports.renderSignupForm = (req, res) => {
 
 module.exports.signup = async (req, res, next) => {
   try {
+
     const { username, email, password } = req.body;
 
     const newUser = new User({
       email,
       username,
+      role: "customer",
     });
 
     const registeredUser = await User.register(
@@ -24,12 +26,14 @@ module.exports.signup = async (req, res, next) => {
       }
 
       req.flash("success", "Welcome to Wanderlust");
-      res.redirect("/listings");
+      res.redirect("/stays");
     });
 
   } catch (err) {
+
     req.flash("error", err.message);
     res.redirect("/signup");
+
   }
 };
 
@@ -38,21 +42,26 @@ module.exports.renderLoginForm = (req, res) => {
 };
 
 module.exports.login = async (req, res) => {
+
   req.flash("success", "Welcome back to Wanderlust!");
 
-  const redirectUrl =
-    res.locals.redirectUrl || "/listings";
+  if (req.user.role === "admin") {
+    return res.redirect("/admin");
+  }
 
-  res.redirect(redirectUrl);
+  res.redirect("/stays");
 };
 
 module.exports.logout = (req, res, next) => {
+
   req.logout((err) => {
+
     if (err) {
       return next(err);
     }
 
     req.flash("success", "You are logged out!");
-    res.redirect("/listings");
+    res.redirect("/stays");
+
   });
 };

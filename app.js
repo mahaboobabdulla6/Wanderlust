@@ -78,6 +78,18 @@ app.use((req, res, next) => {
   next();
 });
 
+// Customer hotel booking interface
+app.get("/", (req, res) => {
+  res.redirect("/stays");
+});
+
+app.use("/stays", require("./routes/stays"));
+app.use("/stays", require("./routes/bookings"));
+
+// Protected admin management interface
+app.use("/admin", require("./routes/admin"));
+
+// Existing application route
 app.use("/listings", listingRouter);
 app.use("/listings/:id/reviews", reviewRouter);
 app.use("/", userRouter);
