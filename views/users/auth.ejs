@@ -64,9 +64,11 @@
         <input type="hidden" name="csrfToken"
                value="<%= csrfToken %>">
 
-        <label for="username">Username</label>
+        <label for="username">Email or Username</label>
 
         <input id="username" name="username"
+               placeholder="Enter email or username"
+               maxlength="254"
                autocomplete="username" required>
 
         <label for="password">Password</label>

@@ -62,6 +62,7 @@ store.on("error", (err) => {
 });
 
 const sessionOptions = {
+  name: process.env.SESSION_COOKIE_NAME || "wanderlust.sid",
   store,
   secret: process.env.SECRET,
   resave: false,
@@ -112,7 +113,7 @@ app.use((req, res, next) => {
     return req.session.destroy(err => {
       if (err) return next(err);
 
-      res.clearCookie("connect.sid");
+      res.clearCookie(process.env.SESSION_COOKIE_NAME || "wanderlust.sid");
       res.redirect("/login");
     });
   }

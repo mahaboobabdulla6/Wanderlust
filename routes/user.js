@@ -181,32 +181,52 @@ router.post(
   authCsrf,
   wrapAsync(async (req, res, next) => {
 
-    const username = req.body.username;
+    const identifier = typeof req.body.username === "string"
+      ? req.body.username.trim()
+      : "";
+
     const password = req.body.password;
 
     if (
-      typeof username !== "string" ||
-      username.length > 40 ||
+      !identifier ||
+      identifier.length > 254 ||
       typeof password !== "string" ||
+      !password ||
       password.length > 128
     ) {
-      return res.status(400).send(
-        "Invalid login details"
-      );
+      return res.status(400).send("Invalid login details");
     }
 
-    if (
-      !await rateLimit(
-        `login-ip:${req.ip}`, 80, 600
-      ) ||
-      !await rateLimit(
-        `login-user:${username.toLowerCase()}`,
-        10,
-        600
-      )
-    ) {
+    if (!await rateLimit(
+      `login-ip:${req.ip}`, 80, 600
+    )) {
       return res.status(429).send("Try again later");
     }
+
+    const isEmail = identifier.includes("@");
+
+    const account = await User.findOne(
+      isEmail
+        ? { email: identifier.toLowerCase() }
+        : { username: identifier }
+    ).select("_id username");
+
+    const loginKey = account
+      ? String(account._id)
+      : `unknown:${identifier.toLowerCase()}`;
+
+    if (!await rateLimit(
+      `login-user:${loginKey}`, 10, 600
+    )) {
+      return res.status(429).send("Try again later");
+    }
+
+    if (!account) {
+      req.flash("error", "Login failed");
+      return res.redirect("/login");
+    }
+
+    req.body.username = account.username;
 
     const user = await new Promise(
       (resolve, reject) => {
@@ -546,7 +566,7 @@ router.post(
       req.session.destroy(err => {
         if (err) return next(err);
 
-        res.clearCookie("connect.sid");
+        res.clearCookie(process.env.SESSION_COOKIE_NAME || "wanderlust.sid");
         res.redirect("/stays");
       });
     });

@@ -74,12 +74,12 @@ pipeline {
                 sh '''
                     docker run --rm \
                     --network none \
-                    --entrypoint node \
+                    --entrypoint /nodejs/bin/node \
                     "$IMAGE" \
                     -e 'console.log("Node:", process.version);
                     console.log("Mongoose:", require("mongoose").version);
                     console.log("UID:", process.getuid());
-                    if (process.getuid() === 0) process.exit(1);'
+                    if (process.getuid() !== 65532) process.exit(1);'
                 '''
             }
         }
