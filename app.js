@@ -28,6 +28,19 @@ if (!dbUrl || !process.env.SECRET) {
   throw new Error("Required environment variables are missing");
 }
 
+if (process.env.WANDERLUST_DEV_PREVIEW === "1") {
+
+  const database = new URL(dbUrl);
+
+  if (
+    database.username !== "wanderlust_dev_user" ||
+    database.hostname !== "woderlust.tmzdgn3.mongodb.net" ||
+    database.pathname !== "/wanderlust_hotel_dev"
+  ) {
+    throw new Error("Development database required");
+  }
+}
+
 app.set("view engine", "ejs");
 app.set("views", path.join(__dirname, "views"));
 
@@ -66,6 +79,49 @@ app.use(flash());
 app.use(passport.initialize());
 app.use(passport.session());
 
+app.use((req, res, next) => {
+
+  const privatePage =
+    /^\/(admin|management|approval)(\/|$)/.test(req.path) ||
+    [
+      "/login",
+      "/signup",
+      "/owner/signup",
+      "/verify-otp",
+      "/forgot-password",
+      "/reset-password",
+      "/logout"
+    ].includes(req.path);
+
+  if (req.isAuthenticated() || privatePage) {
+    res.set("Cache-Control", "no-store");
+  }
+
+  next();
+});
+
+
+
+app.use((req, res, next) => {
+
+  if (
+    req.isAuthenticated() &&
+    req.session.authVersion !==
+      (req.user.authVersion || 0)
+  ) {
+    return req.session.destroy(err => {
+      if (err) return next(err);
+
+      res.clearCookie("connect.sid");
+      res.redirect("/login");
+    });
+  }
+
+  next();
+});
+
+
+
 passport.use(new LocalStrategy(User.authenticate()));
 
 passport.serializeUser(User.serializeUser());
@@ -75,6 +131,13 @@ app.use((req, res, next) => {
   res.locals.success = req.flash("success");
   res.locals.error = req.flash("error");
   res.locals.currUser = req.user;
+
+  if (
+    req.user?.accountStatus === "suspended" &&
+    req.path !== "/logout"
+  ) {
+    return res.status(403).send("Account suspended");
+  }
   next();
 });
 
@@ -87,7 +150,14 @@ app.use("/stays", require("./routes/stays"));
 app.use("/stays", require("./routes/bookings"));
 
 // Protected admin management interface
+app.use("/approval", require("./routes/approval"));
+app.use("/admin/access", require("./routes/access"));
+app.use("/hotel-images", require("./routes/hotel-images"));
+app.use("/admin/hotels", require("./routes/hotel-management"));
+app.use("/management/hotels", require("./routes/hotel-management"));
+
 app.use("/admin", require("./routes/admin"));
+app.use("/management", require("./routes/admin"));
 
 // Existing application route
 app.use("/listings", listingRouter);

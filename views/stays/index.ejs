@@ -1,148 +1,232 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Wanderlust Stays</title>
-    <link rel="stylesheet" href="/css/hotel/style.css">
-    <script src="/js/stays-search.js" defer></script>
+  <meta charset="UTF-8">
+  <meta name="viewport"
+        content="width=device-width, initial-scale=1">
+
+  <title>Wanderlust Stays | Find Your Next Stay</title>
+
+  <link rel="stylesheet" href="/css/hotel/customer.css">
+  <script src="/js/stays-search.js" defer></script>
 </head>
+
 <body>
 
-<header class="navbar">
-    <a class="brand" href="/stays">Wanderlust <span>Stays</span></a>
+<%- include("nav.ejs") %>
 
-    <nav>
-        <a href="/stays">Home</a>
-        <a href="#hotels">Explore Stays</a>
+<%
+function validImage(url) {
+  return typeof url === "string" &&
+    (
+      /^https:\/\//i.test(url) ||
+      /^\/hotel-images\/[a-f0-9]{24}$/i.test(url)
+    );
+}
 
-        <% if (typeof currUser !== "undefined" && currUser) { %>
-            <% if (currUser.role === "customer") { %>
-            <a href="/stays/my-bookings">My Bookings</a>
+const featured = listings.find(
+  hotel => validImage(hotel.image?.url)
+);
+%>
+
+<main class="stay-shell">
+
+  <section class="stay-hero">
+
+    <% if (featured) { %>
+      <img class="stay-hero-image"
+           src="<%= featured.image.url %>"
+           alt="Featured Wanderlust property">
+    <% } %>
+
+    <div class="stay-hero-content">
+      <h1>Find somewhere<br>worth staying.</h1>
+      <p>Discover comfortable hotels for your next journey.</p>
+      <a class="hero-link" href="#search">Find your stay ↓</a>
+    </div>
+
+  </section>
+
+  <form class="stay-search"
+        id="search"
+        action="/stays#hotels"
+        method="GET"
+        data-date-search>
+
+    <div class="search-field">
+      <label>Destination</label>
+      <input name="destination"
+             value="<%= search.destination %>"
+             placeholder="City or hotel name">
+    </div>
+
+    <div class="search-field">
+      <label>Check-in</label>
+      <input type="date" name="checkIn"
+             min="<%= search.today %>"
+             value="<%= search.checkIn %>">
+    </div>
+
+    <div class="search-field">
+      <label>Check-out</label>
+      <input type="date" name="checkOut"
+             min="<%= search.today %>"
+             value="<%= search.checkOut %>">
+    </div>
+
+    <div class="search-field">
+      <label>Guests</label>
+      <select name="guests">
+
+        <% for (let n = 1; n <= 12; n++) { %>
+
+          <option value="<%= n %>"
+                  <%= search.guests === n ? "selected" : "" %>>
+            <%= n %> Guests
+          </option>
+
         <% } %>
-        <a href="/logout">Logout</a>
-        <% } else { %>
-            <a href="/login">Login</a>
-            <a href="/signup" class="button">Register</a>
-        <% } %>
-    </nav>
-</header>
 
-<main class="container">
+      </select>
+    </div>
 
-    <section class="hero">
+    <button class="stay-button search-button">
+      Search Hotels
+    </button>
 
-        <% const hero = listings.find(l =>
-            l.image && /^https:\/\//i.test(l.image.url || "")
-        ); %>
+    <div class="search-field">
+      <label>Maximum price per night</label>
+      <input type="number" name="maxPrice"
+             min="1" max="1000000"
+             value="<%= search.maxPrice ?? '' %>"
+             placeholder="Any budget">
+    </div>
 
-        <% if (hero) { %>
-            <img class="hero-image"
-                 src="<%= hero.image.url %>"
-                 alt="">
-        <% } %>
+    <div class="search-field">
+      <label>Sort by</label>
+      <select name="sort">
+        <option value="name"
+          <%= search.sort === "name" ? "selected" : "" %>>
+          Hotel name
+        </option>
+        <option value="low"
+          <%= search.sort === "low" ? "selected" : "" %>>
+          Price: Low to High
+        </option>
+        <option value="high"
+          <%= search.sort === "high" ? "selected" : "" %>>
+          Price: High to Low
+        </option>
+      </select>
+    </div>
 
-        <div class="hero-content">
-            <p>YOUR NEXT JOURNEY STARTS HERE</p>
-            <h1>Good stays.<br>Great journeys.</h1>
-            <p>Discover comfortable stays and unforgettable destinations.</p>
-        </div>
+  </form>
 
-    </section>
+  <section class="stay-results" id="hotels">
 
-    <section class="search-box">
+    <div class="results-heading">
+      <div>
+        <h2>
+          <%= search.destination
+            ? "Stays in " + search.destination
+            : "Explore our stays" %>
+        </h2>
+        <p class="stay-muted"><%= listings.length %> properties found</p>
+      </div>
 
-        <label>
-            Destination
-            <input id="destination"
-                   placeholder="City, hotel or location">
-        </label>
+      <a href="/stays#hotels">Clear Filters</a>
+    </div>
 
-        <label>
-            Maximum price per night
-            <input id="max-price"
-                   type="number"
-                   min="0"
-                   placeholder="Any price">
-        </label>
+    <% if (!listings.length) { %>
+      <div class="empty-stays">
+        <h3>No matching hotels</h3>
+        <p>Try another date, location or budget.</p>
+        <a class="stay-button" href="/stays">View All Hotels</a>
+      </div>
+    <% } %>
 
-        <label>
-            Sort by
-            <select id="sort">
-                <option value="default">Recommended</option>
-                <option value="low">Price: Low to high</option>
-                <option value="high">Price: High to low</option>
-            </select>
-        </label>
+    <div class="stay-grid">
 
-        <button id="search-button" class="button">Search Stays</button>
+      <% for (const hotel of listings) { %>
 
-    </section>
+        <article class="property-card">
 
-    <section id="hotels" class="section">
+          <% if (validImage(hotel.image?.url)) { %>
 
-        <h2>Discover Our Stays</h2>
-        <p id="result-count"><%= listings.length %> properties</p>
+            <img class="property-photo"
+                 src="<%= hotel.image.url %>"
+                 alt="<%= hotel.title %>"
+                 loading="lazy">
 
-        <div class="hotel-grid" id="hotel-grid">
+          <% } else { %>
 
-            <% for (let listing of listings) { %>
+            <div class="property-photo photo-placeholder">
+              Photograph not available
+            </div>
 
-                <article class="hotel-card"
-                         data-name="<%= listing.title %>"
-                         data-location="<%= listing.location %> <%= listing.country %>"
-                         data-price="<%= listing.price %>">
+          <% } %>
 
-                    <% if (listing.image && /^https?:\/\//i.test(listing.image.url || "")) { %>
-                        <img src="<%= listing.image.url %>"
-                             alt="<%= listing.title %>"
-                             loading="lazy">
-                    <% } else { %>
-                        <div class="image-placeholder">Wanderlust Stays</div>
-                    <% } %>
+          <div class="property-content">
 
-                    <div class="hotel-details">
+            <p class="property-location">
+              <%= hotel.location %>, <%= hotel.country %>
+            </p>
 
-                        <h3><%= listing.title %></h3>
+            <h3><%= hotel.title %></h3>
 
-                        <p class="muted">
-                            <%= listing.location %>,
-                            <%= listing.country %>
-                        </p>
+            <p class="property-description">
+              <%= String(hotel.description || "").slice(0, 135) %>
+            </p>
 
-                        <p><%= String(listing.description || "").slice(0, 110) %></p>
+            <div class="property-amenities">
+              <% for (const amenity of (hotel.amenities || []).slice(0, 3)) { %>
+                <span><%= amenity %></span>
+              <% } %>
+            </div>
 
-                        <div class="hotel-bottom">
+            <div class="property-bottom">
 
-                            <div>
-                                <strong>
-                                    ₹<%= Number(listing.price || 0).toLocaleString("en-IN") %>
-                                </strong>
-                                <small> / night</small>
-                            </div>
+              <div>
 
-                            <a class="button"
-                               href="/stays/rooms/<%= listing._id %>">
-                                View Stay
-                            </a>
+                <% if (hotel.startingPrice !== null) { %>
 
-                        </div>
-                    </div>
+                  <small class="stay-muted">From</small>
 
-                </article>
+                  <div class="property-price">
+                    ₹<%= hotel.startingPrice.toLocaleString("en-IN") %>
+                    <small>/ night</small>
+                  </div>
 
-            <% } %>
+                <% } else { %>
 
-        </div>
+                  <p class="stay-muted">No rooms available</p>
 
-        <p id="empty-results" hidden>No matching stays found.</p>
+                <% } %>
 
-    </section>
+              </div>
+
+              <a class="stay-button"
+                 href="/stays/rooms/<%= hotel._id %>?<%= roomQuery %>">
+                View Stay
+              </a>
+
+            </div>
+
+          </div>
+
+        </article>
+
+      <% } %>
+
+    </div>
+
+  </section>
 
 </main>
 
-<footer>
-    Wanderlust Stays — Explore your next destination.
+<footer class="stay-footer">
+  <strong>Wanderlust Stays</strong>
+  <a href="/owner/signup">Partner with Wanderlust</a>
 </footer>
 
 </body>

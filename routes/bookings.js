@@ -7,6 +7,12 @@ const router = express.Router();
 const Room = require("../models/room");
 const Listing = require("../models/listing");
 
+const {
+  parseSearch,
+  roomFilter
+} = require("../utils/stay-search");
+
+
 const wrapAsync = require("../utils/wrapAsync");
 const { isCustomer } = require("../middleware");
 
@@ -64,22 +70,28 @@ router.get(
       return res.status(400).send("Invalid hotel ID");
     }
 
-    const listing = await Listing.findById(listingId).lean();
+    const listing = await Listing.findOne({
+      _id: listingId,
+      approvalStatus: "approved"
+    }).lean();
 
     if (!listing) {
       return res.status(404).send("Hotel not found");
     }
 
-    const rooms = await Room.find({
-      listing: listingId,
-      active: true
-    })
+    const search = parseSearch(req.query);
+
+    const rooms = await Room.find(
+      roomFilter([listing._id], search)
+    )
       .select("roomType pricePerNight capacity")
+      .sort({ pricePerNight: 1 })
       .lean();
 
     res.render("stays/rooms.ejs", {
       listing,
       rooms,
+      search,
       csrfToken: csrfToken(req)
     });
 
@@ -137,6 +149,15 @@ router.post(
       return res.status(404).send("Room unavailable");
     }
 
+    const approvedHotel = await Listing.exists({
+      _id: room.listing,
+      approvalStatus: "approved"
+    });
+
+    if (!approvedHotel) {
+      return res.status(404).send("Hotel unavailable");
+    }
+
     if (guests > room.capacity) {
       return res.status(400).send("Room capacity exceeded");
     }
@@ -154,9 +175,28 @@ router.post(
     };
 
     // Prevent overlapping reservations
-    const updatedRoom = await Room.findOneAndUpdate(
+    const updatedRoom = await mongoose.connection.transaction(
+      async session => {
+
+        const hotelGate = await Listing.updateOne(
+          {
+            _id: room.listing,
+            approvalStatus: "approved"
+          },
+          {
+            $inc: { bookingRevision: 1 }
+          },
+          { session }
+        );
+
+        if (!hotelGate.matchedCount) {
+          return null;
+        }
+
+    return Room.findOneAndUpdate(
       {
         _id: roomId,
+        listing: room.listing,
         active: true,
         capacity: { $gte: guests },
         pricePerNight: room.pricePerNight,
@@ -177,14 +217,26 @@ router.post(
         }
       },
       {
-        new: true,
+        returnDocument: "after", session,
         runValidators: true
       }
     );
 
+      }
+    );
+
     if (!updatedRoom) {
-      return res.status(409).send(
-        "Room unavailable for these dates. Please try again."
+      const params = new URLSearchParams({
+        checkIn: req.body.checkIn,
+        checkOut: req.body.checkOut,
+        guests: String(guests)
+      });
+
+      return res.status(409).render(
+        "stays/booking-error.ejs",
+        {
+          backUrl: `/stays/rooms/${room.listing}?${params}`
+        }
       );
     }
 

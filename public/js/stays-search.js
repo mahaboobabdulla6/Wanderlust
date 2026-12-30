@@ -1,55 +1,79 @@
-const destination = document.getElementById("destination");
-const maxPrice = document.getElementById("max-price");
-const sort = document.getElementById("sort");
-const grid = document.getElementById("hotel-grid");
-const cards = Array.from(grid.querySelectorAll(".hotel-card"));
+document.querySelectorAll("[data-date-search]")
+  .forEach(form => {
 
-function searchHotels() {
-    const query = destination.value.trim().toLowerCase();
-    const budget = maxPrice.value === ""
-        ? Infinity
-        : Number(maxPrice.value);
+    const checkIn = form.querySelector('[name="checkIn"]');
+    const checkOut = form.querySelector('[name="checkOut"]');
 
-    const results = cards.filter(card => {
-        const text = `${card.dataset.name} ${card.dataset.location}`.toLowerCase();
+    if (!checkIn || !checkOut) return;
 
-        return text.includes(query)
-            && Number(card.dataset.price) <= budget;
-    });
+    const booking = form.hasAttribute("data-booking-form");
 
-    if (sort.value === "low") {
-        results.sort((a, b) =>
-            Number(a.dataset.price) - Number(b.dataset.price)
+    const estimate = form.querySelector(".booking-estimate");
+
+    function updateDates() {
+
+      checkIn.required = booking || Boolean(checkOut.value);
+      checkOut.required = booking || Boolean(checkIn.value);
+
+      checkOut.min = checkIn.min;
+
+      if (checkIn.value) {
+
+        const nextDay = new Date(
+          checkIn.value + "T00:00:00Z"
         );
+
+        nextDay.setUTCDate(nextDay.getUTCDate() + 1);
+
+        checkOut.min = nextDay.toISOString().slice(0, 10);
+
+      }
+
+      const invalid =
+        checkIn.value &&
+        checkOut.value &&
+        checkOut.value <= checkIn.value;
+
+      checkOut.setCustomValidity(
+        invalid ? "Check-out must be after check-in" : ""
+      );
+
+      if (!estimate) return;
+
+      if (checkIn.value && checkOut.value && !invalid) {
+
+        const nights = (
+          new Date(checkOut.value + "T00:00:00Z") -
+          new Date(checkIn.value + "T00:00:00Z")
+        ) / 86400000;
+
+        const price = Number(form.dataset.nightlyPrice);
+
+        if (nights >= 1 && nights <= 30) {
+
+          const amount = new Intl.NumberFormat("en-IN", {
+            style: "currency",
+            currency: "INR",
+            maximumFractionDigits: 0
+          }).format(nights * price);
+
+          estimate.textContent =
+            nights + " night(s) — Estimated total " + amount;
+
+          return;
+
+        }
+
+      }
+
+      estimate.textContent =
+        "Select a valid stay of 1 to 30 nights.";
+
     }
 
-    if (sort.value === "high") {
-        results.sort((a, b) =>
-            Number(b.dataset.price) - Number(a.dataset.price)
-        );
-    }
+    checkIn.addEventListener("change", updateDates);
+    checkOut.addEventListener("change", updateDates);
 
-    cards.forEach(card => card.hidden = true);
+    updateDates();
 
-    results.forEach(card => {
-        card.hidden = false;
-        grid.appendChild(card);
-    });
-
-    document.getElementById("result-count").textContent =
-        `${results.length} properties found`;
-
-    document.getElementById("empty-results").hidden =
-        results.length !== 0;
-}
-
-document.getElementById("search-button")
-    .addEventListener("click", searchHotels);
-
-sort.addEventListener("change", searchHotels);
-
-destination.addEventListener("keydown", event => {
-    if (event.key === "Enter") searchHotels();
-});
-
-searchHotels();
+  });

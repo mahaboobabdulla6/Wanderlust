@@ -9,10 +9,27 @@ const User = require("../models/user");
 const Room = require("../models/room");
 
 const wrapAsync = require("../utils/wrapAsync");
-const { isAdmin } = require("../middleware");
+const {
+  isSuperAdmin,
+  isHotelOwner
+} = require("../middleware");
+
+const { hotelScope } = require("../utils/hotel-access");
 
 // Protect all admin routes
-router.use(isAdmin);
+router.use((req, res, next) => {
+  res.locals.managementBase = req.baseUrl;
+
+  if (req.baseUrl === "/admin") {
+    return isSuperAdmin(req, res, next);
+  }
+
+  if (req.baseUrl === "/management") {
+    return isHotelOwner(req, res, next);
+  }
+
+  return res.status(403).send("Access denied");
+});
 
 // Generate admin CSRF token
 function csrfToken(req) {
@@ -39,12 +56,21 @@ function verifyCsrf(req, res, next) {
 // Admin dashboard
 router.get("/", wrapAsync(async (req, res) => {
 
-  const [listings, totalCustomers, totalRooms] =
-    await Promise.all([
-      Listing.find({}).lean(),
-      User.countDocuments({ role: "customer" }),
-      Room.countDocuments({})
-    ]);
+  const listings = await Listing.find(
+    hotelScope(req.user)
+  ).lean();
+
+  const hotelIds = listings.map(hotel => hotel._id);
+
+  const totalRooms = await Room.countDocuments({
+    listing: { $in: hotelIds }
+  });
+
+  const totalCustomers = req.user.role === "super_admin"
+    ? await User.countDocuments({ role: "customer" })
+    : (await Room.distinct("reservations.customer", {
+        listing: { $in: hotelIds }
+      })).length;
 
   res.render("admin/index.ejs", {
     listings,
@@ -66,7 +92,10 @@ router.get(
       return res.status(400).send("Invalid hotel ID");
     }
 
-    const listing = await Listing.findById(listingId).lean();
+    const listing = await Listing.findOne({
+      _id: listingId,
+      ...hotelScope(req.user)
+    }).lean();
 
     if (!listing) {
       return res.status(404).send("Hotel not found");
@@ -97,7 +126,10 @@ router.post(
       return res.status(400).send("Invalid hotel ID");
     }
 
-    const listing = await Listing.findById(listingId);
+    const listing = await Listing.findOne({
+      _id: listingId,
+      ...hotelScope(req.user, true)
+    });
 
     if (!listing) {
       return res.status(404).send("Hotel not found");
@@ -157,7 +189,7 @@ router.post(
 
     req.flash("success", "Room added successfully");
 
-    res.redirect(`/admin/rooms/${listingId}`);
+    res.redirect(`${req.baseUrl}/rooms/${listingId}`);
 
   })
 );
@@ -183,17 +215,25 @@ router.post(
       return res.status(400).send("Invalid room price");
     }
 
-    const room = await Room.findByIdAndUpdate(
-      roomId,
+    const room = await Room.findOneAndUpdate(
+      {
+        _id: roomId,
+        listing: {
+          $in: await Listing.distinct(
+            "_id",
+            hotelScope(req.user, true)
+          )
+        }
+      },
       { $set: { pricePerNight: price } },
-      { new: true, runValidators: true }
+      { returnDocument: "after", runValidators: true }
     );
 
     if (!room) {
       return res.status(404).send("Room not found");
     }
 
-    res.redirect(`/admin/rooms/${room.listing}`);
+    res.redirect(`${req.baseUrl}/rooms/${room.listing}`);
 
   })
 );
@@ -214,21 +254,29 @@ router.post(
       return res.status(400).send("Invalid room status");
     }
 
-    const room = await Room.findByIdAndUpdate(
-      roomId,
+    const room = await Room.findOneAndUpdate(
+      {
+        _id: roomId,
+        listing: {
+          $in: await Listing.distinct(
+            "_id",
+            hotelScope(req.user, true)
+          )
+        }
+      },
       {
         $set: {
           active: req.body.active === "true"
         }
       },
-      { new: true, runValidators: true }
+      { returnDocument: "after", runValidators: true }
     );
 
     if (!room) {
       return res.status(404).send("Room not found");
     }
 
-    res.redirect(`/admin/rooms/${room.listing}`);
+    res.redirect(`${req.baseUrl}/rooms/${room.listing}`);
 
   })
 );
@@ -239,6 +287,12 @@ router.get(
   wrapAsync(async (req, res) => {
 
     const rooms = await Room.find({
+      listing: {
+        $in: await Listing.distinct(
+          "_id",
+          hotelScope(req.user)
+        )
+      },
       "reservations.0": { $exists: true }
     })
       .populate("listing", "title location")

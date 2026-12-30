@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport"
+        content="width=device-width, initial-scale=1">
+  <title>Wanderlust | Hotel Approvals</title>
+  <link rel="stylesheet" href="/css/hotel/style.css">
+</head>
+<body>
+
+<header class="navbar">
+  <a class="brand" href="/approval">
+    Wanderlust <span>Approvals</span>
+  </a>
+
+  <nav>
+    <% if (currUser.role === "super_admin") { %>
+      <a href="/admin">Admin Dashboard</a>
+      <a href="/admin/access">Manage Access</a>
+    <% } %>
+
+    <a href="/stays">Customer Website</a>
+    <a href="/logout">Logout</a>
+  </nav>
+</header>
+
+<main class="container section">
+
+  <h1>Hotel Approval Centre</h1>
+
+  <% for (const message of success) { %>
+    <p><%= message %></p>
+  <% } %>
+
+  <% if (!listings.length) { %>
+    <p>No hotels available for review.</p>
+  <% } %>
+
+  <% for (const hotel of listings) { %>
+
+    <section class="stat-card section">
+
+      <h2><%= hotel.title %></h2>
+
+      <p><%= hotel.location %>, <%= hotel.country %></p>
+
+      <p>Hotel owner:
+        <%= hotel.owner?.username || "Unassigned" %>
+      </p>
+
+      <p><%= hotel.description %></p>
+
+      <% if (hotel.address) { %>
+        <p>Address: <%= hotel.address %></p>
+      <% } %>
+
+      <% if (hotel.amenities?.length) { %>
+        <p>Amenities: <%= hotel.amenities.join(", ") %></p>
+      <% } %>
+
+      <% if (hotel.image?.url) { %>
+        <img src="<%= hotel.image.url %>"
+             alt="Hotel photograph"
+             loading="lazy"
+             style="max-width:100%;width:320px;
+                    border-radius:12px;">
+      <% } %>
+
+
+      <p>Price: ₹<%= hotel.price %></p>
+
+      <p>Status:
+        <strong>
+          <%= hotel.approvalStatus || "Unassigned" %>
+        </strong>
+      </p>
+
+      <% if (hotel.approvalReason) { %>
+        <p>Reason: <%= hotel.approvalReason %></p>
+      <% } %>
+
+      <form method="POST"
+            action="/approval/hotels/<%= hotel._id %>">
+
+        <input type="hidden"
+               name="csrfToken"
+               value="<%= csrfToken %>">
+
+        <input type="hidden"
+               name="approvalVersion"
+               value="<%= hotel.approvalVersion ?? 0 %>">
+
+
+        <p>
+          <label>
+            Decision reason
+
+            <textarea name="reason"
+                      maxlength="1000"
+                      placeholder="Enter decision reason"></textarea>
+          </label>
+        </p>
+
+        <% if (hotel.approvalStatus === "pending") { %>
+
+          <button class="button" name="action"
+                  value="approve">Approve Hotel</button>
+
+          <button class="button" name="action"
+                  value="reject">Reject Hotel</button>
+
+        <% } %>
+
+        <% if (currUser.role === "super_admin") { %>
+
+          <% if (["pending","approved","rejected"]
+               .includes(hotel.approvalStatus)) { %>
+
+            <button class="button" name="action"
+                    value="suspend">Suspend Hotel</button>
+
+          <% } %>
+
+          <% if (["pending","approved","rejected","suspended"]
+               .includes(hotel.approvalStatus)) { %>
+
+            <button class="button" name="action"
+                    value="archive">Remove Hotel</button>
+
+          <% } %>
+
+          <% if (["suspended","archived","rejected"]
+               .includes(hotel.approvalStatus)) { %>
+
+            <button class="button" name="action"
+                    value="restore">Return to Pending</button>
+
+          <% } %>
+
+        <% } %>
+
+      </form>
+
+      <% if (currUser.role === "super_admin") { %>
+
+        <details>
+          <summary>Approval history</summary>
+
+          <% for (const event of
+             (hotel.approvalHistory || []).slice().reverse()) { %>
+
+            <p>
+              <%= event.action %> |
+              <%= event.actor?.username || "Unknown" %> |
+              <%= event.actorRole %> |
+              <%= new Date(event.at).toLocaleString("en-IN", {
+                timeZone: "Asia/Kolkata"
+              }) %> |
+              <%= event.reason || "" %>
+            </p>
+
+          <% } %>
+        </details>
+
+      <% } %>
+
+    </section>
+
+  <% } %>
+
+</main>
+</body>
+</html>

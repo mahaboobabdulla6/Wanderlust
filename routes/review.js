@@ -1,29 +1,31 @@
 const express = require("express");
+
 const router = express.Router({ mergeParams: true });
-const wrapAsync = require("../utils/wrapAsync.js");
-const Review = require("../models/review.js");
-const Listing = require("../models/listing.js");
-const {
-  validateReview,
-  isLoggedIn,
-  isReviewAuthor,
-} = require("../middleware.js");
 
-const reviewController = require("../controllers/reviews.js");
+const wrapAsync = require("../utils/wrapAsync");
+const { isCustomer, validateReview } = require("../middleware");
+const { verify } = require("../utils/csrf");
 
-// Reviews POST Route
+const reviewController = require("../controllers/reviews");
+
+router.use(isCustomer);
+
 router.post(
   "/",
-  isLoggedIn,
+  verify("reviewCsrf"),
+
+  (req, res, next) => {
+    delete req.body.csrfToken;
+    next();
+  },
+
   validateReview,
   wrapAsync(reviewController.createReview)
 );
 
-// delete review
 router.delete(
   "/:reviewId",
-  isLoggedIn,
-  isReviewAuthor,
+  verify("reviewCsrf"),
   wrapAsync(reviewController.destroyReview)
 );
 

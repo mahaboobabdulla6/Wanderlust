@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport"
+        content="width=device-width, initial-scale=1">
+
+  <title>Room Unavailable | Wanderlust</title>
+
+  <link rel="stylesheet" href="/css/hotel/customer.css">
+</head>
+
+<body>
+
+<%- include("nav.ejs") %>
+
+<main class="stay-shell">
+
+  <div class="notice-card">
+
+    <h1>Room no longer available</h1>
+
+    <p>
+      This room cannot be reserved for your selected dates.
+      Please choose another room or change your dates.
+    </p>
+
+    <a class="stay-button" href="<%= backUrl %>">
+      Find Available Rooms
+    </a>
+
+    <p><a href="/stays">Explore Other Hotels</a></p>
+
+  </div>
+
+</main>
+
+</body>
+</html>

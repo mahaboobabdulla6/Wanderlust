@@ -62,29 +62,12 @@ module.exports.isReviewAuthor = async (req, res, next) => {
   }
   next();
 };
-module.exports.isAdmin = (req, res, next) => {
-  if (!req.isAuthenticated()) {
-    return res.redirect("/login");
-  }
+module.exports.isAdmin =
+  requireRoles("super_admin");
 
-  if (req.user.role !== "admin") {
-    return res.status(403).send("Access denied: Admin only");
-  }
+module.exports.isCustomer =
+  requireRoles("customer");
 
-  next();
-};
-
-module.exports.isCustomer = (req, res, next) => {
-  if (!req.isAuthenticated()) {
-    return res.redirect("/login");
-  }
-
-  if (req.user.role !== "customer") {
-    return res.status(403).send("Access denied: Customer only");
-  }
-
-  next();
-};
 module.exports.issueListingCsrf = (req, res, next) => {
 
   if (!req.session.listingCsrf) {
@@ -118,4 +101,64 @@ module.exports.verifyListingCsrf = (req, res, next) => {
   delete req.body.listingCsrfToken;
 
   next();
+};
+
+
+function requireRoles(...roles) {
+  return (req, res, next) => {
+    if (!req.isAuthenticated()) {
+      return res.redirect("/login");
+    }
+
+    if (req.user.accountStatus === "suspended") {
+      return res.status(403).send("Account suspended");
+    }
+
+    if (!roles.includes(req.user.role)) {
+      return res.status(403).send("Access denied");
+    }
+
+    next();
+  };
+}
+
+module.exports.isSuperAdmin =
+  requireRoles("super_admin");
+
+module.exports.isApprovalAdmin =
+  requireRoles("super_admin", "approval_admin");
+
+module.exports.isHotelOwner =
+  requireRoles("hotel_owner");
+
+module.exports.isHotelManager =
+  requireRoles("super_admin", "hotel_owner");
+
+
+module.exports.canManageHotel = async (req, res, next) => {
+  try {
+    const mongoose = require("mongoose");
+    const { hotelScope } = require("./utils/hotel-access");
+
+    const id = req.params.listingId || req.params.id;
+
+    if (!mongoose.isObjectIdOrHexString(id)) {
+      return res.status(400).send("Invalid hotel ID");
+    }
+
+    const listing = await Listing.exists({
+      _id: id,
+      ...hotelScope(req.user, true)
+    });
+
+    if (!listing) {
+      return res.status(404).send(
+        "Hotel not found or unavailable for management"
+      );
+    }
+
+    next();
+  } catch (err) {
+    next(err);
+  }
 };

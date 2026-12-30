@@ -10,13 +10,13 @@
 <body>
 
 <header class="navbar">
-    <a href="/admin" class="brand">
+    <a href="<%= managementBase %>" class="brand">
         Wanderlust <span>Admin</span>
     </a>
 
     <nav>
-        <a href="/admin">Dashboard</a>
-        <a href="/admin/reservations">Reservations</a>
+        <a href="<%= managementBase %>">Dashboard</a>
+        <a href="<%= managementBase %>/reservations">Reservations</a>
         <a href="/stays">Customer Website</a>
     </nav>
 </header>
@@ -37,7 +37,7 @@
         <h2>Add New Room</h2>
 
         <form class="booking-form"
-              action="/admin/rooms/<%= listing._id %>"
+              action="<%= managementBase %>/rooms/<%= listing._id %>"
               method="POST">
 
             <input type="hidden"
@@ -111,7 +111,7 @@
 
                         <form class="booking-form"
                               method="POST"
-                              action="/admin/rooms/<%= room._id %>/price">
+                              action="<%= managementBase %>/rooms/<%= room._id %>/price">
 
                             <input type="hidden"
                                    name="csrfToken"
@@ -136,7 +136,7 @@
                         <br>
 
                         <form method="POST"
-                              action="/admin/rooms/<%= room._id %>/status">
+                              action="<%= managementBase %>/rooms/<%= room._id %>/status">
 
                             <input type="hidden"
                                    name="csrfToken"
