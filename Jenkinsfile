@@ -10,7 +10,7 @@ pipeline {
 
     environment {
         DOCKER_IMAGE = 'mahaboobabdulla/wonderlust'
-        IMAGE_TAG = "build-${BUILD_NUMBER}"
+        IMAGE_TAG = "hotel-prod-${BUILD_NUMBER}"
         ANSIBLE_DIR = '/opt/wanderlust-ansible'
         ANSIBLE_HOST_KEY_CHECKING = 'True'
     }
@@ -68,6 +68,21 @@ pipeline {
             }
         }
 
+        stage('Release Verification') {
+            steps {
+                sh '''
+                    docker run --rm \
+                    --network none \
+                    --entrypoint /nodejs/bin/node \
+                    "$DOCKER_IMAGE:$IMAGE_TAG" \
+                    -e 'console.log("Node:", process.version);
+                    console.log("Mongoose:", require("mongoose").version);
+                    console.log("UID:", process.getuid());
+                    if (process.getuid() !== 65532) process.exit(1);'
+                '''
+            }
+        }
+
         stage('Docker Hub Push') {
             steps {
                 withCredentials([
@@ -91,9 +106,20 @@ pipeline {
 
                         docker push "$DOCKER_IMAGE:$IMAGE_TAG"
 
+                        docker image inspect --format='{{range .RepoDigests}}{{println .}}{{end}}' "$DOCKER_IMAGE:$IMAGE_TAG" | grep "^$DOCKER_IMAGE@sha256:" | head -n 1 > image-digest.txt
+
+                        test -s image-digest.txt
+
                         docker logout
                     '''
                 }
+            }
+        }
+
+        stage('Archive Release Digest') {
+            steps {
+                archiveArtifacts artifacts: 'image-digest.txt',
+                    fingerprint: true
             }
         }
 
@@ -124,7 +150,7 @@ pipeline {
                     input message: """
                     Review the Trivy report and application tests.
 
-                    Deploy ${DOCKER_IMAGE}:${IMAGE_TAG}
+                    Deploy ${readFile("image-digest.txt").trim()}
                     to the application server 10.0.0.137?
 
                     Remaining unfixed vulnerabilities
@@ -141,7 +167,7 @@ pipeline {
                         ansible-playbook \
                         -i "$ANSIBLE_DIR/inventory-jenkins.ini" \
                         "$ANSIBLE_DIR/deploy-cd.yml" \
-                        -e "docker_image=$DOCKER_IMAGE:$IMAGE_TAG"
+                        -e "docker_image=$(cat image-digest.txt)"
                     '''
                 }
             }
@@ -163,7 +189,7 @@ pipeline {
     post {
         success {
             echo 'Wanderlust CI/CD pipeline completed successfully!'
-            echo "Deployed image: ${DOCKER_IMAGE}:${IMAGE_TAG}"
+            echo "Deployed image: ${readFile('image-digest.txt').trim()}"
         }
 
         failure {
