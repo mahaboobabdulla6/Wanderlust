@@ -100,7 +100,7 @@ async function issueOtp(user, purpose, ip) {
           authVersion: user.authVersion || 0,
           attemptsRemaining: 5,
           nextSendAt: new Date(Date.now() + 60000),
-          expiresAt: new Date(Date.now() + 300000)
+          expiresAt: new Date(Date.now() + 600000)
         }
       },
       {

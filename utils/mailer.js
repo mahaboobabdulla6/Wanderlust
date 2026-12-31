@@ -38,7 +38,8 @@ function createTransport() {
 async function sendOtp(email, otp) {
   const transport = createTransport();
 
-  await transport.sendMail({
+  try {
+    const result = await transport.sendMail({
     from: {
       name: "Wanderlust",
       address: process.env.SMTP_USER
@@ -50,10 +51,29 @@ async function sendOtp(email, otp) {
 
     text:
       `Your Wanderlust verification code is ${otp}.\n\n` +
-      "This code expires in five minutes.\n" +
+      "This code expires in ten minutes.\n" +
       "Never share this code with anyone.\n\n" +
       "If you did not request this code, ignore this email."
-  });
+    });
+
+    console.info("[OTP SMTP ACCEPTED]", JSON.stringify({
+      time: new Date().toISOString(),
+      messageId: result.messageId,
+      acceptedCount: result.accepted.length,
+      rejectedCount: result.rejected.length
+    }));
+
+    if (!result.accepted.length || result.rejected.length) {
+      throw new Error("SMTP recipient not accepted");
+    }
+  } catch (err) {
+    console.error("[OTP SMTP FAILED]", JSON.stringify({
+      time: new Date().toISOString(),
+      code: err.code || "SEND_FAILED",
+      responseCode: err.responseCode || null
+    }));
+    throw err;
+  }
 }
 
 module.exports = { createTransport, sendOtp };
