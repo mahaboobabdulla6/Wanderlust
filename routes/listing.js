@@ -2,77 +2,79 @@ const express = require("express");
 const router = express.Router();
 
 const wrapAsync = require("../utils/wrapAsync");
+const listingController = require("../controllers/listings");
 
 const {
-  isLoggedIn,
-  isOwner,
-  validateListing,
-} = require("../middleware.js");
+  isHotelManager,
+  canManageHotel
+} = require("../middleware");
 
-const listingController = require("../controllers/listings.js");
+function managementBase(user) {
+  return user.role === "super_admin"
+    ? "/admin"
+    : "/management";
+}
 
-const multer = require("multer");
-const { storage } = require("../cloudConfig.js");
-
-const upload = multer({
-  storage,
-
-  limits: {
-    fileSize: 5 * 1024 * 1024,
-    files: 1,
-  },
-
-  fileFilter(req, file, cb) {
-    const allowedTypes = [
-      "image/jpeg",
-      "image/png",
-    ];
-
-    if (allowedTypes.includes(file.mimetype)) {
-      return cb(null, true);
-    }
-
-    cb(new Error("Only JPG, JPEG and PNG images are allowed"));
-  },
-});
-
-router
-  .route("/")
-  .get(wrapAsync(listingController.index))
-  .post(
-    isLoggedIn,
-    upload.single("listing[image]"),
-    validateListing,
-    wrapAsync(listingController.createListing)
-  );
+router.get(
+  "/",
+  wrapAsync(listingController.index)
+);
 
 router.get(
   "/new",
-  isLoggedIn,
-  listingController.renderNewForm
+  isHotelManager,
+  (req, res) => {
+    res.redirect(
+      managementBase(req.user) + "/hotels/new"
+    );
+  }
 );
-
-router
-  .route("/:id")
-  .get(wrapAsync(listingController.showListing))
-  .put(
-    isLoggedIn,
-    isOwner,
-    upload.single("listing[image]"),
-    validateListing,
-    wrapAsync(listingController.updateListing)
-  )
-  .delete(
-    isLoggedIn,
-    isOwner,
-    wrapAsync(listingController.destroyListing)
-  );
 
 router.get(
   "/:id/edit",
-  isLoggedIn,
-  isOwner,
-  wrapAsync(listingController.renderEditForm)
+  isHotelManager,
+  canManageHotel,
+  (req, res) => {
+    res.redirect(
+      managementBase(req.user) +
+      "/hotels/" + req.params.id + "/edit"
+    );
+  }
+);
+
+router.get(
+  "/:id",
+  wrapAsync(listingController.showListing)
+);
+
+router.post(
+  "/",
+  isHotelManager,
+  (req, res) => {
+    res.status(409).send(
+      "Use the hotel management portal to create hotels"
+    );
+  }
+);
+
+router.put(
+  "/:id",
+  isHotelManager,
+  (req, res) => {
+    res.status(409).send(
+      "Use the hotel management portal to edit hotels"
+    );
+  }
+);
+
+router.delete(
+  "/:id",
+  isHotelManager,
+  (req, res) => {
+    res.status(409).send(
+      "Hotel removal requires Super Admin archival"
+    );
+  }
 );
 
 module.exports = router;

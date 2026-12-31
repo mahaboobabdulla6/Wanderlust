@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport"
+        content="width=device-width, initial-scale=1">
+
+  <title>Wanderlust | Access Management</title>
+
+  <link rel="stylesheet" href="/css/hotel/style.css">
+</head>
+
+<body>
+
+<header class="navbar">
+
+  <a class="brand" href="/admin">
+    Wanderlust <span>Super Admin</span>
+  </a>
+
+  <nav>
+    <a href="/admin">Dashboard</a>
+    <a href="/approval">Hotel Approvals</a>
+    <a href="/logout">Logout</a>
+  </nav>
+
+</header>
+
+<main class="container section">
+
+  <h1>Access Management</h1>
+
+  <% for (const message of success) { %>
+    <p><%= message %></p>
+  <% } %>
+
+  <section class="stat-card section">
+
+    <h2>Create Approval Admin</h2>
+
+    <form method="POST" action="/admin/access/create">
+
+      <input type="hidden"
+             name="csrfToken"
+             value="<%= csrfToken %>">
+
+      <p>
+        <label>
+          Username
+          <input name="username"
+                 maxlength="40"
+                 required>
+        </label>
+      </p>
+
+      <p>
+        <label>
+          Email address
+          <input type="email"
+                 name="email"
+                 required>
+        </label>
+      </p>
+
+      <p>
+        <label>
+          Password
+          <input type="password"
+                 name="password"
+                 autocomplete="new-password"
+                 minlength="12"
+                 maxlength="128"
+                 required>
+        </label>
+      </p>
+
+      <button class="button">
+        Create Approval Admin
+      </button>
+
+    </form>
+
+  </section>
+
+  <h2>Manage Registered Accounts</h2>
+
+  <div class="table-container">
+
+    <table>
+
+      <thead>
+        <tr>
+          <th>Username</th>
+          <th>Email</th>
+          <th>Role</th>
+          <th>Status</th>
+          <th>Permission</th>
+          <th>Audit History</th>
+        </tr>
+      </thead>
+
+      <tbody>
+
+        <% for (const user of users) { %>
+
+          <tr>
+
+            <td><%= user.username %></td>
+            <td><%= user.email %></td>
+            <td><%= user.role %></td>
+            <td><%= user.accountStatus || "active" %></td>
+
+            <td>
+
+              <form method="POST"
+                    action="/admin/access/<%= user._id %>/status">
+
+                <input type="hidden"
+                       name="csrfToken"
+                       value="<%= csrfToken %>">
+
+                <% if (user.accountStatus === "suspended") { %>
+
+                  <button class="button"
+                          name="status"
+                          value="active">Enable Access</button>
+
+                <% } else { %>
+
+                  <button class="button"
+                          name="status"
+                          value="suspended">Suspend</button>
+
+                <% } %>
+
+              </form>
+
+            </td>
+
+            <td>
+
+              <details>
+                <summary>History</summary>
+
+                <% for (const event of
+                   (user.accessHistory || []).slice().reverse()) { %>
+
+                  <p>
+                    <%= event.action %> |
+                    <%= event.actor?.username || "Unknown" %> |
+                    <%= new Date(event.at).toLocaleString("en-IN", {
+                      timeZone: "Asia/Kolkata"
+                    }) %>
+                  </p>
+
+                <% } %>
+
+              </details>
+
+            </td>
+
+          </tr>
+
+        <% } %>
+
+      </tbody>
+
+    </table>
+
+  </div>
+
+</main>
+</body>
+</html>

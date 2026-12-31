@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Wanderlust Management</title>
+    <link rel="stylesheet" href="/css/hotel/style.css">
+</head>
+<body>
+
+<header class="navbar">
+    <a class="brand" href="<%= managementBase %>">Wanderlust <span><%= currUser.role === "super_admin"
+        ? "Super Admin" : "Hotel Management" %></span></a>
+    <nav>
+        <a href="/stays">Customer Website</a>
+        <% if (currUser.role === "super_admin") { %>
+          <a href="/approval">Hotel Approvals</a>
+          <a href="/admin/access">Access Management</a>
+        <% } %>
+
+<a href="<%= managementBase %>/reservations">Reservations</a>
+        <a href="/logout" class="button">Logout</a>
+    </nav>
+</header>
+
+<main class="container section">
+
+    <h1>Management Dashboard</h1>
+
+    <% for (const message of success) { %>
+        <p><%= message %></p>
+    <% } %>
+    <p class="muted">Manage your Wanderlust properties.</p>
+
+    <div class="stats-grid">
+
+        <div class="stat-card">
+            <p>Total Properties</p>
+            <strong><%= totalListings %></strong>
+        </div>
+
+        <div class="stat-card">
+            <p>Registered Customers</p>
+            <strong><%= totalCustomers %></strong>
+        </div>
+
+        <div class="stat-card">
+            <p>Total Rooms</p>
+            <strong><%= totalRooms %></strong>
+        </div>
+
+    </div>
+
+    <section class="section">
+
+        <h2>Property Inventory</h2>
+        <a href="<%= managementBase %>/hotels/new" class="button">
+            Add New Hotel
+        </a>
+
+        <div class="table-container">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Property</th>
+                        <th>Location</th>
+                        <th>Price / Night</th><th>Approval Status</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    <% for (let listing of listings) { %>
+                        <tr>
+                            <td><%= listing.title %></td>
+                            <td><%= listing.location %></td>
+                            <td>₹<%= listing.price %></td>
+       <td>
+         <%= listing.approvalStatus || "Unassigned" %>
+         <% if (listing.approvalReason) { %>
+           <p><%= listing.approvalReason %></p>
+         <% } %>
+       </td>
+                            <td>
+                                <a class="button"
+                                   href="<%= managementBase %>/rooms/<%= listing._id %>">
+                                    Manage Rooms
+                                </a>
+                                <a href="<%= managementBase %>/hotels/<%= listing._id %>/edit"
+                                   class="button">
+                                    Edit Hotel
+                                </a>
+                            </td>
+                        </tr>
+                    <% } %>
+                </tbody>
+            </table>
+        </div>
+
+    </section>
+
+</main>
+
+</body>
+</html>

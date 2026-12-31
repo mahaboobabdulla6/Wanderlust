@@ -1,0 +1,33 @@
+<header class="stay-header">
+
+  <a class="stay-brand" href="/stays">
+    Wanderlust <span>Stays</span>
+  </a>
+
+  <nav>
+    <a href="/stays">Explore Hotels</a>
+
+    <% if (!currUser) { %>
+
+      <a href="/owner/signup">List Your Hotel</a>
+      <a href="/login">Login</a>
+      <a class="stay-button" href="/signup">Register</a>
+
+    <% } else { %>
+
+      <% if (currUser.role === "customer") { %>
+        <a href="/stays/my-bookings">My Bookings</a>
+      <% } else if (currUser.role === "hotel_owner") { %>
+        <a href="/management">Management</a>
+      <% } else if (currUser.role === "approval_admin") { %>
+        <a href="/approval">Hotel Approvals</a>
+      <% } else if (currUser.role === "super_admin") { %>
+        <a href="/admin">Super Admin</a>
+      <% } %>
+
+      <a href="/logout">Logout</a>
+
+    <% } %>
+  </nav>
+
+</header>

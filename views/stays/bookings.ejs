@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>My Bookings | Wanderlust Stays</title>
+    <link rel="stylesheet" href="/css/hotel/style.css">
+</head>
+
+<body>
+
+<header class="navbar">
+    <a class="brand" href="/stays">
+        Wanderlust <span>Stays</span>
+    </a>
+
+    <nav>
+        <a href="/stays">Explore Hotels</a>
+        <a href="/logout">Logout</a>
+    </nav>
+</header>
+
+<main class="container section">
+
+    <h1>My Bookings</h1>
+
+    <% if (typeof success !== "undefined") { %>
+        <% for (const message of success) { %>
+            <p class="success-message"><%= message %></p>
+        <% } %>
+    <% } %>
+
+    <% if (!bookings.length) { %>
+
+        <p>You do not have any bookings yet.</p>
+
+        <a href="/stays" class="button">Explore Hotels</a>
+
+    <% } %>
+
+    <div class="hotel-grid">
+
+        <% for (const booking of bookings) { %>
+
+            <article class="hotel-card">
+
+                <div class="hotel-details">
+
+                    <span class="booking-status <%= booking.status %>">
+                        <%= booking.status.toUpperCase() %>
+                    </span>
+
+                    <h3>
+                        <%= booking.hotel
+                            ? booking.hotel.title
+                            : "Hotel" %>
+                    </h3>
+
+                    <p><%= booking.roomType %> Room</p>
+
+                    <p>
+                        Check-in:
+                        <%= new Date(booking.checkIn).toISOString().slice(0, 10) %>
+                    </p>
+
+                    <p>
+                        Check-out:
+                        <%= new Date(booking.checkOut).toISOString().slice(0, 10) %>
+                    </p>
+
+                    <p>Guests: <%= booking.guests %></p>
+
+                    <p class="reference">
+                        Reference: <%= booking.reference %>
+                    </p>
+
+                    <h2>
+                        ₹<%= booking.totalPrice.toLocaleString("en-IN") %>
+                    </h2>
+
+                    <% if (booking.status === "confirmed") { %>
+
+                        <form method="POST"
+                              action="/stays/bookings/<%= booking.reference %>/cancel">
+
+                            <input type="hidden"
+                                   name="csrfToken"
+                                   value="<%= csrfToken %>">
+
+                            <button class="cancel-button" type="submit">
+                                Cancel Booking
+                            </button>
+
+                        </form>
+
+                    <% } %>
+
+                </div>
+
+            </article>
+
+        <% } %>
+
+    </div>
+
+</main>
+
+<footer>Wanderlust Stays</footer>
+
+</body>
+</html>

@@ -47,6 +47,17 @@ pipeline {
             }
         }
 
+        stage('Release Verification') {
+            steps {
+                sh '''
+                    docker run --rm --network none \\
+                    --entrypoint /nodejs/bin/node \\
+                    "$DOCKER_IMAGE:$IMAGE_TAG" \\
+                    -e "console.log(process.version); console.log(require('/app/node_modules/mongoose').version); if (process.getuid() !== 65532) process.exit(1); require('/app/models/room');"
+                '''
+            }
+        }
+
         stage('Trivy Security Scan') {
             steps {
                 sh '''
@@ -161,6 +172,11 @@ pipeline {
 
                     test -n "$PREVIOUS_IMAGE"
                     test -n "$NEW_IMAGE"
+
+                    docker run --rm --network none \\
+                    --entrypoint /nodejs/bin/node \\
+                    "$PREVIOUS_IMAGE" \\
+                    -e "if (process.getuid() !== 65532) process.exit(1); require('/app/models/room');"
 
                     echo "Previous image: $PREVIOUS_IMAGE"
                     echo "New image: $NEW_IMAGE"

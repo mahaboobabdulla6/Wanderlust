@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Reservations | Wanderlust Admin</title>
+    <link rel="stylesheet" href="/css/hotel/style.css">
+</head>
+
+<body>
+
+<header class="navbar">
+
+    <a class="brand" href="<%= managementBase %>">
+        Wanderlust <span>Admin</span>
+    </a>
+
+    <nav>
+        <a href="<%= managementBase %>">Dashboard</a>
+        <a href="/stays">Customer Website</a>
+        <a href="/logout">Logout</a>
+    </nav>
+
+</header>
+
+<main class="container section">
+
+    <h1>Customer Reservations</h1>
+
+    <div class="stats-grid">
+
+        <div class="stat-card">
+            <p>Total Reservations</p>
+            <strong><%= bookings.length %></strong>
+        </div>
+
+        <div class="stat-card">
+            <p>Confirmed</p>
+            <strong>
+                <%= bookings.filter(b =>
+                    b.status === "confirmed").length %>
+            </strong>
+        </div>
+
+        <div class="stat-card">
+            <p>Cancelled</p>
+            <strong>
+                <%= bookings.filter(b =>
+                    b.status === "cancelled").length %>
+            </strong>
+        </div>
+
+    </div>
+
+    <section class="section">
+
+        <% if (!bookings.length) { %>
+            <p>No customer reservations yet.</p>
+        <% } %>
+
+        <div class="table-container">
+
+            <table>
+
+                <thead>
+                    <tr>
+                        <th>Customer</th>
+                        <th>Hotel</th>
+                        <th>Room</th>
+                        <th>Check-in</th>
+                        <th>Check-out</th>
+                        <th>Amount</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+
+                    <% for (const booking of bookings) { %>
+
+                        <tr>
+
+                            <td>
+                                <%= booking.customer
+                                    ? booking.customer.username
+                                    : "Unknown" %>
+                            </td>
+
+                            <td>
+                                <%= booking.hotel
+                                    ? booking.hotel.title
+                                    : "Hotel" %>
+                            </td>
+
+                            <td><%= booking.roomNumber %></td>
+
+                            <td>
+                                <%= new Date(booking.checkIn)
+                                    .toISOString().slice(0, 10) %>
+                            </td>
+
+                            <td>
+                                <%= new Date(booking.checkOut)
+                                    .toISOString().slice(0, 10) %>
+                            </td>
+
+                            <td>₹<%= booking.totalPrice %></td>
+
+                            <td>
+                                <span class="booking-status <%= booking.status %>">
+                                    <%= booking.status %>
+                                </span>
+                            </td>
+
+                        </tr>
+
+                    <% } %>
+
+                </tbody>
+
+            </table>
+
+        </div>
+
+    </section>
+
+</main>
+
+</body>
+</html>

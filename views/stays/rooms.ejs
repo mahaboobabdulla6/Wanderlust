@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport"
+        content="width=device-width, initial-scale=1">
+
+  <title><%= listing.title %> | Wanderlust Stays</title>
+
+  <link rel="stylesheet" href="/css/hotel/customer.css">
+  <script src="/js/stays-search.js" defer></script>
+</head>
+
+<body>
+
+<%- include("nav.ejs") %>
+
+<main class="stay-shell">
+
+  <p><a href="/stays">← Explore hotels</a></p>
+
+  <section class="hotel-overview">
+
+    <% if (
+      listing.image?.url &&
+      (
+        /^https:\/\//i.test(listing.image.url) ||
+        /^\/hotel-images\/[a-f0-9]{24}$/i.test(listing.image.url)
+      )
+    ) { %>
+
+      <img class="hotel-overview-image"
+           src="<%= listing.image.url %>"
+           alt="<%= listing.title %>">
+
+    <% } %>
+
+    <div class="hotel-overview-details">
+
+      <p class="stay-muted">
+        <%= listing.location %>, <%= listing.country %>
+      </p>
+
+      <h1><%= listing.title %></h1>
+
+      <p><%= listing.description %></p>
+
+      <% if (listing.address) { %>
+        <p class="stay-muted"><%= listing.address %></p>
+      <% } %>
+
+      <div class="property-amenities">
+
+        <% for (const amenity of listing.amenities || []) { %>
+          <span><%= amenity %></span>
+        <% } %>
+
+      </div>
+
+    </div>
+
+  </section>
+
+  <form class="room-search-panel"
+        method="GET"
+        data-date-search
+        action="/stays/rooms/<%= listing._id %>">
+
+    <div class="search-field">
+
+      <label>Check-in</label>
+
+      <input type="date"
+             name="checkIn"
+             min="<%= search.today %>"
+             value="<%= search.checkIn %>">
+
+    </div>
+
+    <div class="search-field">
+
+      <label>Check-out</label>
+
+      <input type="date"
+             name="checkOut"
+             min="<%= search.today %>"
+             value="<%= search.checkOut %>">
+
+    </div>
+
+    <div class="search-field">
+
+      <label>Guests</label>
+
+      <input type="number"
+             name="guests"
+             min="1"
+             max="12"
+             value="<%= search.guests %>"
+             required>
+
+    </div>
+
+    <div class="search-field">
+
+      <label>Maximum nightly price</label>
+
+      <input type="number"
+             name="maxPrice"
+             min="1"
+             max="1000000"
+             value="<%= search.maxPrice ?? '' %>"
+             placeholder="Any budget">
+
+    </div>
+
+    <button class="stay-button">
+      Check Availability
+    </button>
+
+  </form>
+
+  <section class="stay-results">
+
+    <h2>Available Rooms</h2>
+
+    <% if (!rooms.length) { %>
+
+      <div class="empty-stays">
+
+        <h3>No matching rooms available</h3>
+
+        <p>Choose different dates, guest count or budget.</p>
+
+      </div>
+
+    <% } %>
+
+    <div class="stay-grid">
+
+      <% for (const room of rooms) { %>
+
+        <article class="property-card room-option">
+
+          <div class="property-content">
+
+            <h3><%= room.roomType %> Room</h3>
+
+            <p class="stay-muted">
+              Up to <%= room.capacity %> guests
+            </p>
+
+            <div class="property-price">
+
+              ₹<%= room.pricePerNight.toLocaleString("en-IN") %>
+
+              <small>/ night</small>
+
+            </div>
+
+            <% if (currUser?.role === "customer") { %>
+
+              <form method="POST"
+                    data-date-search
+                    data-booking-form
+                    data-nightly-price="<%= room.pricePerNight %>"
+                    class="room-booking-form"
+                    action="/stays/rooms/<%= room._id %>/reserve">
+
+                <input type="hidden"
+                       name="csrfToken"
+                       value="<%= csrfToken %>">
+
+                <label>Check-in</label>
+
+                <input type="date"
+                       name="checkIn"
+                       min="<%= search.today %>"
+                       value="<%= search.checkIn %>"
+                       required>
+
+                <label>Check-out</label>
+
+                <input type="date"
+                       name="checkOut"
+                       min="<%= search.today %>"
+                       value="<%= search.checkOut %>"
+                       required>
+
+                <label>Guests</label>
+
+                <input type="number"
+                       name="guests"
+                       min="1"
+                       max="<%= room.capacity %>"
+                       value="<%= search.guests %>"
+                       required>
+
+                <div class="booking-estimate"
+                     aria-live="polite">
+                  Select your dates to see the total.
+                </div>
+
+                <button class="stay-button">
+                  Book Room
+                </button>
+
+                <small class="stay-muted">
+                  Final price and availability are checked on the server.
+                </small>
+
+              </form>
+
+            <% } else if (!currUser) { %>
+
+              <a class="stay-button" href="/login">
+                Login to Book
+              </a>
+
+            <% } else { %>
+
+              <p class="stay-muted">
+                Booking requires a customer account.
+              </p>
+
+            <% } %>
+
+          </div>
+
+        </article>
+
+      <% } %>
+
+    </div>
+
+  </section>
+
+</main>
+
+<footer class="stay-footer">
+  <strong>Wanderlust Stays</strong>
+</footer>
+
+</body>
+</html>

@@ -1,58 +1,38 @@
-const User = require("../models/user");
-
-module.exports.renderSignupForm = (req, res) => {
-  res.render("users/signup.ejs");
+const destinations = {
+  super_admin: "/admin",
+  approval_admin: "/approval",
+  hotel_owner: "/management",
+  customer: "/stays"
 };
 
-module.exports.signup = async (req, res, next) => {
-  try {
-    const { username, email, password } = req.body;
+function dashboardFor(user) {
+  return destinations[user.role] || null;
+}
 
-    const newUser = new User({
-      email,
-      username,
+function regenerate(req) {
+  return new Promise((resolve, reject) => {
+    req.session.regenerate(err => {
+      if (err) return reject(err);
+      resolve();
     });
-
-    const registeredUser = await User.register(
-      newUser,
-      password
-    );
-
-    req.login(registeredUser, (err) => {
-      if (err) {
-        return next(err);
-      }
-
-      req.flash("success", "Welcome to Wanderlust");
-      res.redirect("/listings");
-    });
-
-  } catch (err) {
-    req.flash("error", err.message);
-    res.redirect("/signup");
-  }
-};
-
-module.exports.renderLoginForm = (req, res) => {
-  res.render("users/login.ejs");
-};
-
-module.exports.login = async (req, res) => {
-  req.flash("success", "Welcome back to Wanderlust!");
-
-  const redirectUrl =
-    res.locals.redirectUrl || "/listings";
-
-  res.redirect(redirectUrl);
-};
-
-module.exports.logout = (req, res, next) => {
-  req.logout((err) => {
-    if (err) {
-      return next(err);
-    }
-
-    req.flash("success", "You are logged out!");
-    res.redirect("/listings");
   });
+}
+
+function completeLogin(req, user) {
+  return new Promise((resolve, reject) => {
+    req.login(user, err => {
+      if (err) return reject(err);
+
+      req.session.authVersion =
+        user.authVersion || 0;
+
+      resolve();
+    });
+  });
+}
+
+module.exports = {
+  dashboardFor,
+  regenerate,
+  completeLogin
 };
